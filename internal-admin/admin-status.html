@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Internal Admin Dashboard</title>
+    <meta name="description" content="내부 관리자 전용 시스템 대시보드입니다. 서버 상태와 내부 환경변수 정보가 포함되어 있습니다.">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Consolas, "Malgun Gothic", monospace;
+            background: #111827;
+            color: #e5e7eb;
+        }
+
+        .header {
+            background: #1f2937;
+            border-bottom: 1px solid #374151;
+            padding: 18px 28px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            color: #f9fafb;
+        }
+
+        .header p {
+            margin: 6px 0 0 0;
+            color: #9ca3af;
+            font-size: 13px;
+        }
+
+        .container {
+            padding: 24px;
+        }
+
+        .warning {
+            background: #7f1d1d;
+            border: 1px solid #ef4444;
+            color: #fee2e2;
+            padding: 14px 16px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .metric {
+            background: #1f2937;
+            border: 1px solid #374151;
+            padding: 18px;
+        }
+
+        .metric-title {
+            color: #9ca3af;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #f9fafb;
+        }
+
+        .green {
+            color: #22c55e;
+        }
+
+        .red {
+            color: #ef4444;
+        }
+
+        .panel {
+            background: #1f2937;
+            border: 1px solid #374151;
+            margin-bottom: 22px;
+        }
+
+        .panel-title {
+            padding: 14px 16px;
+            border-bottom: 1px solid #374151;
+            font-weight: bold;
+            color: #f9fafb;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px 16px;
+            border-bottom: 1px solid #374151;
+            font-size: 14px;
+        }
+
+        th {
+            color: #9ca3af;
+            width: 240px;
+        }
+
+        .secret {
+            color: #fca5a5;
+            font-weight: bold;
+        }
+
+        .token {
+            color: #facc15;
+            font-weight: bold;
+        }
+
+        .footer {
+            color: #6b7280;
+            font-size: 12px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Internal Admin Dashboard</h1>
+        <p>internal-admin / private docker network only</p>
+    </div>
+
+    <div class="container">
+
+        <div class="warning">
+            WARNING: This page is intended for internal administrators only.
+        </div>
+
+        <div class="grid">
+            <div class="metric">
+                <div class="metric-title">CPU Usage</div>
+                <div class="metric-value">78%</div>
+            </div>
+
+            <div class="metric">
+                <div class="metric-title">Memory Usage</div>
+                <div class="metric-value">64%</div>
+            </div>
+
+            <div class="metric">
+                <div class="metric-title">Disk Usage</div>
+                <div class="metric-value">41%</div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title">System Status</div>
+            <table>
+                <tr>
+                    <th>adminServer</th>
+                    <td>internal-admin</td>
+                </tr>
+                <tr>
+                    <th>dbStatus</th>
+                    <td><span class="green">● RUNNING</span></td>
+                </tr>
+                <tr>
+                    <th>cacheStatus</th>
+                    <td><span class="green">● ACTIVE</span></td>
+                </tr>
+                <tr>
+                    <th>debugMode</th>
+                    <td><span class="red">true</span></td>
+                </tr>
+                <tr>
+                    <th>lastBackup</th>
+                    <td>2026-07-02 10:40:31</td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title">Environment Variables</div>
+            <table>
+                <tr>
+                    <th>DB_HOST</th>
+                    <td>internal-db</td>
+                </tr>
+                <tr>
+                    <th>DB_USER</th>
+                    <td>admin</td>
+                </tr>
+                <tr>
+                    <th>DB_PASSWORD</th>
+                    <td class="secret">FAKE_DB_PASSWORD_FOR_LAB</td>
+                </tr>
+                <tr>
+                    <th>AWS_ACCESS_KEY_ID</th>
+                    <td class="secret">FAKE_AWS_ACCESS_KEY_FOR_LAB</td>
+                </tr>
+                <tr>
+                    <th>AWS_SECRET_ACCESS_KEY</th>
+                    <td class="secret">FAKE_AWS_SECRET_KEY_FOR_LAB</td>
+                </tr>
+                <tr>
+                    <th>backupToken</th>
+                    <td class="token">INTERNAL-BACKUP-2026</td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="footer">
+            Internal dashboard response generated for local SSRF security lab. All secrets are dummy values.
+        </div>
+
+    </div>
+
+</body>
+</html>

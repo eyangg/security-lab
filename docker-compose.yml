@@ -1,0 +1,25 @@
+services:
+  web-app:
+    build: .
+    container_name: security-lab-web
+    ports:
+      - "8080:8080"
+    depends_on:
+      - attacker-site
+      - internal-admin
+
+  attacker-site:
+    image: nginx:alpine
+    container_name: security-lab-attacker
+    ports:
+      - "9090:80"
+    volumes:
+      - ./attacker-site:/usr/share/nginx/html:ro
+
+  internal-admin:
+    image: nginx:alpine
+    container_name: security-lab-internal-admin
+    expose:
+      - "80"
+    volumes:
+      - ./internal-admin:/usr/share/nginx/html:ro

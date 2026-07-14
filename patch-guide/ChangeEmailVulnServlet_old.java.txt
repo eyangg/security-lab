@@ -1,0 +1,42 @@
+package com.example.securitylab;
+
+import java.io.IOException;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+@WebServlet("/csrf/change-email-vuln")
+public class ChangeEmailVulnServlet extends HttpServlet {
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        request.setCharacterEncoding("UTF-8");
+
+        HttpSession session = request.getSession(false);
+
+        if (session == null || session.getAttribute("userId") == null) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String userId = (String) session.getAttribute("userId");
+        String newEmail = request.getParameter("newEmail");
+
+        /*
+         * 취약 코드 위치
+         * 문제점:
+         * 로그인 여부만 확인하고,
+         * 이 요청이 사용자가 직접 보낸 요청인지 검증하지 않는다.
+         * CSRF 토큰 검증이 없다.
+         */
+        UserProfileRepository.updateEmail(userId, newEmail);
+
+        response.sendRedirect(request.getContextPath() + "/csrf/profile");
+    }
+}

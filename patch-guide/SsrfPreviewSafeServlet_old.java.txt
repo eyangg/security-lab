@@ -1,0 +1,190 @@
+package com.example.securitylab;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+@WebServlet("/ssrf/preview-safe")
+public class SsrfPreviewSafeServlet extends HttpServlet {
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        request.setCharacterEncoding("UTF-8");
+        response.setContentType("text/html; charset=UTF-8");
+
+        HttpSession session = request.getSession(false);
+
+        if (session == null || session.getAttribute("userId") == null) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String targetUrl = request.getParameter("url");
+
+        String baseUrl = request.getScheme() + "://"
+                + request.getServerName() + ":"
+                + request.getServerPort()
+                + request.getContextPath();
+
+        String allowedUrl = baseUrl + "/ssrf/public-news";
+
+        /*
+         * 안전 코드 위치
+         *
+         * 방어 원리:
+         * 사용자가 입력한 URL을 그대로 요청하지 않고,
+         * 서버가 허용한 URL인지 먼저 검사한다.
+         *
+         * 이 실습에서는 allowlist 방식으로
+         * /ssrf/public-news URL만 미리보기를 허용한다.
+         *
+         * 따라서 /internal/admin-status 같은 내부 관리자 URL은
+         * allowlist에 없으므로 차단된다.
+         */
+        if (targetUrl == null || !allowedUrl.equals(targetUrl)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+
+            PrintWriter out = response.getWriter();
+
+            out.println("<!DOCTYPE html>");
+            out.println("<html>");
+            out.println("<head>");
+            out.println("<meta charset='UTF-8'>");
+            out.println("<title>SSRF 방어 성공</title>");
+            out.println("</head>");
+            out.println("<body>");
+
+            out.println("<h1 style='color:red;'>403 Forbidden</h1>");
+            out.println("<p>허용되지 않은 URL입니다.</p>");
+            out.println("<p><strong>방어 성공:</strong> 내부 관리자 URL 또는 allowlist에 없는 URL 요청을 차단했습니다.</p>");
+
+            out.println("<hr>");
+
+            out.println("<p>요청 URL:</p>");
+            out.println("<pre>" + escapeHtml(targetUrl) + "</pre>");
+
+            out.println("<p>허용 URL:</p>");
+            out.println("<pre>" + escapeHtml(allowedUrl) + "</pre>");
+
+            out.println("<hr>");
+            out.println("<a href='" + request.getContextPath() + "/ssrf/lab'>SSRF 실습 페이지로</a>");
+
+            out.println("</body>");
+            out.println("</html>");
+            return;
+        }
+
+        FetchResult result = fetchAllowedUrl(targetUrl);
+
+        PrintWriter out = response.getWriter();
+
+        out.println("<!DOCTYPE html>");
+        out.println("<html>");
+        out.println("<head>");
+        out.println("<meta charset='UTF-8'>");
+        out.println("<title>SSRF 안전 버전 결과</title>");
+        out.println("</head>");
+        out.println("<body>");
+
+        out.println("<h1>SSRF 안전 버전 - URL 미리보기 결과</h1>");
+
+        out.println("<p>요청 URL:</p>");
+        out.println("<pre>" + escapeHtml(targetUrl) + "</pre>");
+
+        out.println("<p>HTTP 상태 코드: <strong>" + result.statusCode + "</strong></p>");
+
+        out.println("<hr>");
+
+        out.println("<h2>서버가 가져온 응답 내용</h2>");
+        out.println("<pre style='border:1px solid #ccc; padding:10px;'>");
+        out.println(escapeHtml(result.body));
+        out.println("</pre>");
+
+        out.println("<hr>");
+        out.println("<p><strong>방어 원리:</strong> allowlist에 등록된 정상 URL만 서버가 요청하도록 제한했습니다.</p>");
+        out.println("<a href='" + request.getContextPath() + "/ssrf/lab'>SSRF 실습 페이지로</a>");
+
+        out.println("</body>");
+        out.println("</html>");
+    }
+
+    /*
+     * 안전 버전에서는 검증을 통과한 allowedUrl만 이 메서드로 요청한다.
+     */
+    private FetchResult fetchAllowedUrl(String targetUrl) throws IOException {
+        URL url = new URL(targetUrl);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(3000);
+        connection.setReadTimeout(3000);
+
+        int statusCode = connection.getResponseCode();
+
+        InputStream stream;
+
+        if (statusCode >= 400) {
+            stream = connection.getErrorStream();
+        } else {
+            stream = connection.getInputStream();
+        }
+
+        String body = readStream(stream);
+
+        connection.disconnect();
+
+        return new FetchResult(statusCode, body);
+    }
+
+    private String readStream(InputStream stream) throws IOException {
+        if (stream == null) {
+            return "";
+        }
+
+        StringBuilder sb = new StringBuilder();
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append("\n");
+            }
+        }
+
+        return sb.toString();
+    }
+
+    private String escapeHtml(String text) {
+        if (text == null) {
+            return "";
+        }
+
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
+    }
+
+    private static class FetchResult {
+        private int statusCode;
+        private String body;
+
+        private FetchResult(int statusCode, String body) {
+            this.statusCode = statusCode;
+            this.body = body;
+        }
+    }
+}

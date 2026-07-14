@@ -1,0 +1,69 @@
+package com.example.securitylab;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+@WebServlet("/csrf/change-email-safe")
+public class ChangeEmailSafeServlet extends HttpServlet {
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        request.setCharacterEncoding("UTF-8");
+        response.setContentType("text/html; charset=UTF-8");
+
+        HttpSession session = request.getSession(false);
+
+        if (session == null || session.getAttribute("userId") == null) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String userId = (String) session.getAttribute("userId");
+        String newEmail = request.getParameter("newEmail");
+
+        String sessionToken = (String) session.getAttribute("csrfToken");
+        String requestToken = request.getParameter("csrfToken");
+
+        /*
+         * 안전 코드 위치
+         * 서버 세션에 저장된 CSRF 토큰과
+         * 요청 파라미터로 전달된 CSRF 토큰이 같은지 확인한다.
+         */
+        if (sessionToken == null || requestToken == null || !sessionToken.equals(requestToken)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+
+            PrintWriter out = response.getWriter();
+
+            out.println("<!DOCTYPE html>");
+            out.println("<html>");
+            out.println("<head>");
+            out.println("<meta charset='UTF-8'>");
+            out.println("<title>CSRF 방어 성공</title>");
+            out.println("</head>");
+            out.println("<body>");
+            out.println("<h1 style='color:red;'>403 Forbidden</h1>");
+            out.println("<p>CSRF 토큰이 없거나 올바르지 않아 요청이 차단되었습니다.</p>");
+            out.println("<p><strong>방어 성공:</strong> 공격자 페이지에서 보낸 위조 요청은 서버가 발급한 토큰을 알 수 없으므로 이메일 변경에 실패합니다.</p>");
+            out.println("<hr>");
+            out.println("<a href='" + request.getContextPath() + "/csrf/profile'>CSRF 실습 페이지로</a>");
+            out.println("</body>");
+            out.println("</html>");
+            return;
+        }
+
+        UserProfileRepository.updateEmail(userId, newEmail);
+
+        session.removeAttribute("csrfToken");
+
+        response.sendRedirect(request.getContextPath() + "/csrf/profile");
+    }
+}

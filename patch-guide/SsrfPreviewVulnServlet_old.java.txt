@@ -1,0 +1,153 @@
+package com.example.securitylab;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+@WebServlet("/ssrf/preview-vuln")
+public class SsrfPreviewVulnServlet extends HttpServlet {
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        request.setCharacterEncoding("UTF-8");
+        response.setContentType("text/html; charset=UTF-8");
+
+        HttpSession session = request.getSession(false);
+
+        if (session == null || session.getAttribute("userId") == null) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String targetUrl = request.getParameter("url");
+
+        /*
+         * 취약 코드 위치
+         * 문제점:
+         * 1. 사용자가 입력한 URL을 그대로 서버가 요청한다.
+         * 2. localhost/internal 경로 차단이 없다.
+         * 3. 허용 도메인 allowlist가 없다.
+         * 4. 서버 내부에서 접근 가능한 관리자 페이지 응답이 사용자에게 노출된다.
+         */
+        FetchResult result = fetchUrlWithoutValidation(targetUrl);
+
+        PrintWriter out = response.getWriter();
+
+        out.println("<!DOCTYPE html>");
+        out.println("<html>");
+        out.println("<head>");
+        out.println("<meta charset='UTF-8'>");
+        out.println("<title>SSRF 취약 버전 결과</title>");
+        out.println("</head>");
+        out.println("<body>");
+
+        out.println("<h1>SSRF 취약 버전 - URL 미리보기 결과</h1>");
+        out.println("<p>요청 URL:</p>");
+        out.println("<pre>" + escapeHtml(targetUrl) + "</pre>");
+
+        out.println("<p>HTTP 상태 코드: <strong>" + result.statusCode + "</strong></p>");
+
+        out.println("<hr>");
+        out.println("<h2>서버가 가져온 응답 내용</h2>");
+        out.println("<pre style='border:1px solid #ccc; padding:10px;'>");
+        out.println(escapeHtml(result.body));
+        out.println("</pre>");
+
+        if (result.body.contains("INTERNAL-BACKUP-2026")) {
+            out.println("<hr>");
+            out.println(
+                    "<p style='color:red; font-weight:bold;'>공격 성공: 사용자가 직접 볼 수 없는 내부 관리자 정보가 미리보기 결과에 노출되었습니다.</p>");
+        }
+
+        out.println("<hr>");
+        out.println("<p><strong>취약 원인:</strong> URL 검증 없이 서버가 사용자 입력 URL을 요청했기 때문입니다.</p>");
+        out.println("<a href='" + request.getContextPath() + "/ssrf/lab'>SSRF 실습 페이지로</a>");
+
+        out.println("</body>");
+        out.println("</html>");
+    }
+
+    private FetchResult fetchUrlWithoutValidation(String targetUrl) throws IOException {
+        URL url = new URL(targetUrl);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(3000);
+        connection.setReadTimeout(3000);
+
+        /*
+         * 실습 단순화 장치:
+         * 서버가 내부 요청을 보낼 때 붙는 헤더라고 가정한다.
+         * 브라우저 직접 접근에는 이 헤더가 없어서 내부 관리자 페이지가 차단된다.
+         */
+        connection.setRequestProperty("X-Internal-Request", "preview-server");
+
+        int statusCode = connection.getResponseCode();
+
+        InputStream stream;
+
+        if (statusCode >= 400) {
+            stream = connection.getErrorStream();
+        } else {
+            stream = connection.getInputStream();
+        }
+
+        String body = readStream(stream);
+
+        connection.disconnect();
+
+        return new FetchResult(statusCode, body);
+    }
+
+    private String readStream(InputStream stream) throws IOException {
+        if (stream == null) {
+            return "";
+        }
+
+        StringBuilder sb = new StringBuilder();
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append("\n");
+            }
+        }
+
+        return sb.toString();
+    }
+
+    private String escapeHtml(String text) {
+        if (text == null) {
+            return "";
+        }
+
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
+    }
+
+    private static class FetchResult {
+        private int statusCode;
+        private String body;
+
+        private FetchResult(int statusCode, String body) {
+            this.statusCode = statusCode;
+            this.body = body;
+        }
+    }
+}

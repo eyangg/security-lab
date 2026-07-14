@@ -1,0 +1,95 @@
+package com.example.securitylab;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.util.List;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+@WebServlet("/idor/orders")
+public class OrderListServlet extends HttpServlet {
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        request.setCharacterEncoding("UTF-8");
+        response.setContentType("text/html; charset=UTF-8");
+
+        HttpSession session = request.getSession(false);
+
+        if (session == null || session.getAttribute("userId") == null) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp");
+            return;
+        }
+
+        String userId = (String) session.getAttribute("userId");
+        List<Order> orders = OrderRepository.findByOwnerId(userId);
+
+        PrintWriter out = response.getWriter();
+
+        out.println("<!DOCTYPE html>");
+        out.println("<html>");
+        out.println("<head>");
+        out.println("<meta charset='UTF-8'>");
+        out.println("<title>IDOR 실습 - 주문 목록</title>");
+        out.println("</head>");
+        out.println("<body>");
+
+        out.println("<h1>IDOR 실습 - 주문 목록</h1>");
+        out.println("<p>현재 로그인 사용자: <strong>" + userId + "</strong></p>");
+
+        out.println("<hr>");
+
+        out.println("<h2>내 주문 목록</h2>");
+
+        if (orders.isEmpty()) {
+            out.println("<p>주문이 없습니다.</p>");
+        } else {
+            out.println("<table border='1' cellpadding='8'>");
+            out.println("<tr>");
+            out.println("<th>주문 ID</th>");
+            out.println("<th>상품명</th>");
+            out.println("<th>가격</th>");
+            out.println("<th>상세 조회</th>");
+            out.println("</tr>");
+
+            for (Order order : orders) {
+                out.println("<tr>");
+                out.println("<td>" + order.getOrderId() + "</td>");
+                out.println("<td>" + order.getProductName() + "</td>");
+                out.println("<td>" + order.getPrice() + "</td>");
+                out.println("<td><a href='" + request.getContextPath() + "/idor/detail?orderId=" + order.getOrderId()
+                        + "'>조회</a></td>");
+                out.println("</tr>");
+            }
+
+            out.println("</table>");
+        }
+
+        out.println("<hr>");
+
+        out.println("<h2>실습 방법</h2>");
+        out.println("<ol>");
+        out.println("<li>alice 계정으로 로그인한다.</li>");
+        out.println("<li>alice의 주문 1001을 정상 조회한다.</li>");
+        out.println("<li>주소창의 orderId=1001을 orderId=1002로 변경한다.</li>");
+        out.println("<li>bob의 주문 정보가 보이면 IDOR 공격 성공이다.</li>");
+        out.println("<li>이후 IdorOrderDetailServlet.java 파일을 수정하여 인가 검증을 추가한다.</li>");
+        out.println("<li>다시 빌드 후 같은 공격을 재시도하여 403 Forbidden이 출력되는지 확인한다.</li>");
+        out.println("</ol>");
+
+        out.println("<hr>");
+        out.println("<a href='" + request.getContextPath() + "/home.jsp'>홈으로</a>");
+        out.println(" | ");
+        out.println("<a href='" + request.getContextPath() + "/logout'>로그아웃</a>");
+
+        out.println("</body>");
+        out.println("</html>");
+    }
+}
